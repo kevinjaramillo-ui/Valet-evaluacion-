@@ -445,6 +445,27 @@
     border-radius: 8px;
   }
 
+  .nomina-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .add-driver-box {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+
+  .row-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
   /* Criteria Scoring */
   .criteria-box {
     border: 1px solid var(--border);
@@ -647,7 +668,7 @@
         <div>
           <div class="hero-title">Evaluación Valet por Evento</div>
           <div class="hero-badges">
-            <span class="badge-pill">50 CHÓFERES</span>
+            <span class="badge-pill"><span id="heroDriverCount">50</span> CHÓFERES</span>
             <span class="hero-sub">Control operativo de turnos, eventos y desempeño acumulado</span>
           </div>
         </div>
@@ -785,15 +806,47 @@
     </div>
   </section>
 
-  <!-- PANEL 2: NÓMINA DE 50 CHÓFERES -->
+  <!-- PANEL 2: NÓMINA DE CHÓFERES -->
   <section class="panel" id="panelNomina">
     <div class="card">
       <div class="card-header">
         <div>
-          <div class="card-title">Nómina de chóferes (50)</div>
-          <div class="card-sub">Haz clic en un chófer para ver su ficha y desglose por evento</div>
+          <div class="card-title">Nómina de chóferes (<span id="nominaHeaderCount">50</span>)</div>
+          <div class="card-sub">Agrega o elimina conductores y haz clic en Ver ficha para su desglose</div>
         </div>
-        <input type="text" id="nominaFilter" placeholder="Filtrar por nombre, código o zona..." style="max-width:260px;" />
+        <div class="nomina-actions">
+          <input type="text" id="nominaFilter" placeholder="Filtrar por nombre, código o zona..." style="max-width:240px;" />
+          <button type="button" class="btn btn-primary btn-sm" id="btnToggleAddDriver">+ Agregar conductor</button>
+        </div>
+      </div>
+
+      <div id="addDriverBox" class="add-driver-box" style="display:none;">
+        <div class="card-title" style="font-size:0.92rem; margin-bottom:10px;">Nuevo conductor</div>
+        <form id="addDriverForm">
+          <div class="grid-3" style="margin-bottom:10px;">
+            <div>
+              <label for="newDriverCode">Código / Identificador</label>
+              <input type="text" id="newDriverCode" placeholder="Ej. Chofer 51 o C-51" />
+            </div>
+            <div>
+              <label for="newDriverName">Nombre completo *</label>
+              <input type="text" id="newDriverName" placeholder="Ej. Cristóbal Pérez Soto" required />
+            </div>
+            <div>
+              <label for="newDriverZone">Turno / Zona</label>
+              <select id="newDriverZone">
+                <option value="Rampa Principal">Rampa Principal</option>
+                <option value="Sector VIP">Sector VIP</option>
+                <option value="Estacionamiento Subterráneo">Estacionamiento Subterráneo</option>
+                <option value="Apoyo Móvil">Apoyo Móvil</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-actions">
+            <button type="submit" class="btn btn-success btn-sm">Guardar conductor</button>
+            <button type="button" class="btn btn-sm" id="btnCancelAddDriver">Cancelar</button>
+          </div>
+        </form>
       </div>
 
       <div class="table-wrap">
@@ -805,7 +858,7 @@
               <th>Evals</th>
               <th>Promedio</th>
               <th>Estado</th>
-              <th>Detalle</th>
+              <th>Acciones</th>
             </tr>
           </thead>
           <tbody id="nominaTableBody"></tbody>
@@ -1052,7 +1105,9 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return buildDemoData();
     const parsed = JSON.parse(raw);
-    if (!parsed.drivers || !parsed.events || !parsed.evaluations) return buildDemoData();
+    if (!Array.isArray(parsed.drivers) || !Array.isArray(parsed.events) || !Array.isArray(parsed.evaluations)) {
+      return buildDemoData();
+    }
     return parsed;
   } catch {
     return buildDemoData();
@@ -1202,20 +1257,24 @@ function renderDriverSelects() {
 
   const select = document.getElementById("driverSelect");
   const prev = select.value;
-  const list = filtered.length ? filtered : state.drivers;
-  select.innerHTML = list.map(d =>
-    `<option value="${d.id}">${d.code} — ${d.name} (${d.zone})</option>`
-  ).join("");
-  if (prev && list.some(d => d.id === prev)) {
-    select.value = prev;
+  if (!state.drivers.length) {
+    select.innerHTML = `<option value="">Sin chóferes registrados</option>`;
+  } else {
+    const list = filtered.length ? filtered : state.drivers;
+    select.innerHTML = list.map(d =>
+      `<option value="${d.id}">${d.code} — ${d.name} (${d.zone})</option>`
+    ).join("");
+    if (prev && list.some(d => d.id === prev)) {
+      select.value = prev;
+    }
   }
 
   const filterDrv = document.getElementById("filterDriver");
   const prevFilterDrv = filterDrv.value || "all";
-  filterDrv.innerHTML = `<option value="all">Todos los chóferes (50)</option>` + state.drivers.map(d =>
+  filterDrv.innerHTML = `<option value="all">Todos los chóferes (${state.drivers.length})</option>` + state.drivers.map(d =>
     `<option value="${d.id}">${d.code} — ${d.name}</option>`
   ).join("");
-  filterDrv.value = prevFilterDrv;
+  filterDrv.value = state.drivers.some(d => d.id === prevFilterDrv) ? prevFilterDrv : "all";
 }
 
 function renderHeaderKpis() {
@@ -1228,7 +1287,9 @@ function renderHeaderKpis() {
 
   document.getElementById("kpiTotalEvals").textContent = total;
   document.getElementById("kpiAvgScore").textContent = avg;
+  document.getElementById("heroDriverCount").textContent = state.drivers.length;
   document.getElementById("navDriverCount").textContent = state.drivers.length;
+  document.getElementById("nominaHeaderCount").textContent = state.drivers.length;
   document.getElementById("navAlertCount").textContent = alertDrivers;
 }
 
@@ -1240,7 +1301,7 @@ function renderRecentEvals() {
     return;
   }
   wrap.innerHTML = recent.map(ev => {
-    const drv = state.drivers.find(d => d.id === ev.driverId) || { code: "Chófer", name: "Desconocido" };
+    const drv = state.drivers.find(d => d.id === ev.driverId) || { code: "Chófer", name: "Eliminado / No registrado" };
     const evt = state.events.find(e => e.id === ev.eventId) || { name: "Evento" };
     return `
       <div class="criteria-box" style="margin-bottom:8px;">
@@ -1269,6 +1330,11 @@ function renderNomina() {
     d.zone.toLowerCase().includes(q)
   );
 
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No hay conductores que coincidan con el filtro o la nómina está vacía.</td></tr>`;
+    return;
+  }
+
   tbody.innerHTML = rows.map(d => {
     const st = getDriverStats(d.id);
     const statusBadge = st.count === 0
@@ -1279,15 +1345,70 @@ function renderNomina() {
 
     return `
       <tr>
-        <td><strong>${d.code}</strong><br><span class="mode-caption">${d.name}</span></td>
-        <td>${d.zone}</td>
+        <td><strong>${escapeHtml(d.code)}</strong><br><span class="mode-caption">${escapeHtml(d.name)}</span></td>
+        <td>${escapeHtml(d.zone)}</td>
         <td>${st.count}</td>
         <td><span class="score-pill ${st.count ? scoreClass(st.avg) : ""}">${st.count ? st.avg.toFixed(2) : "—"}</span></td>
         <td>${statusBadge}</td>
-        <td><button type="button" class="btn btn-sm" onclick="openDriverModal('${d.id}')">Ver ficha</button></td>
+        <td>
+          <div class="row-actions">
+            <button type="button" class="btn btn-sm" onclick="openDriverModal('${d.id}')">Ver ficha</button>
+            <button type="button" class="btn btn-sm btn-danger-soft" onclick="deleteDriver('${d.id}')">Eliminar</button>
+          </div>
+        </td>
       </tr>
     `;
   }).join("");
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function addDriver(codeInput, nameInput, zoneInput) {
+  const cleanName = String(nameInput || "").trim();
+  if (!cleanName) {
+    showToast("Ingresa el nombre del conductor");
+    return false;
+  }
+  const nextNum = state.drivers.length + 1;
+  const cleanCode = String(codeInput || "").trim() || `Chofer ${String(nextNum).padStart(2, "0")}`;
+  const cleanZone = String(zoneInput || "").trim() || ZONES[0];
+
+  const newDriver = {
+    id: `drv-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    code: cleanCode,
+    name: cleanName,
+    zone: cleanZone,
+    active: true
+  };
+
+  state.drivers.push(newDriver);
+  saveState();
+  renderAll();
+  showToast("Conductor agregado y guardado");
+  return true;
+}
+
+function deleteDriver(driverId) {
+  const drv = state.drivers.find(d => d.id === driverId);
+  if (!drv) return;
+  const evalCount = state.evaluations.filter(e => e.driverId === driverId).length;
+  const msg = evalCount > 0
+    ? `¿Eliminar a "${drv.code} — ${drv.name}" y sus ${evalCount} evaluación(es) asociada(s)?`
+    : `¿Eliminar a "${drv.code} — ${drv.name}" de la nómina?`;
+
+  if (!confirm(msg)) return;
+
+  state.drivers = state.drivers.filter(d => d.id !== driverId);
+  state.evaluations = state.evaluations.filter(e => e.driverId !== driverId);
+  saveState();
+  renderAll();
+  showToast("Conductor eliminado");
 }
 
 function renderHistory() {
@@ -1313,13 +1434,13 @@ function renderHistory() {
     const evt = state.events.find(e => e.id === ev.eventId) || { name: "—", date: "" };
     return `
       <tr>
-        <td><strong>${evt.name}</strong><br><span class="mode-caption">${evt.date}</span></td>
-        <td><strong>${drv.code}</strong><br><span class="mode-caption">${drv.name}</span></td>
+        <td><strong>${escapeHtml(evt.name)}</strong><br><span class="mode-caption">${escapeHtml(evt.date)}</span></td>
+        <td><strong>${escapeHtml(drv.code)}</strong><br><span class="mode-caption">${escapeHtml(drv.name)}</span></td>
         <td class="mode-caption">
           Punt ${ev.scores.puntualidad} · Proact ${ev.scores.proactividad} · Man ${ev.scores.manejo} · Inst ${ev.scores.instrucciones} · Des ${ev.scores.desempeno}
         </td>
         <td><span class="score-pill ${scoreClass(ev.avg)}">${ev.avg.toFixed(2)}</span></td>
-        <td class="mode-caption">${ev.notes || "—"}</td>
+        <td class="mode-caption">${escapeHtml(ev.notes || "—")}</td>
         <td>
           <button type="button" class="btn btn-sm btn-danger-soft" onclick="deleteEval('${ev.id}')">Eliminar</button>
         </td>
@@ -1367,7 +1488,7 @@ function renderGerencia() {
     ? topList.map((item, idx) => `
       <div class="criteria-box" style="margin-bottom:8px;">
         <div class="criteria-top" style="margin-bottom:0;">
-          <span><strong>#${idx + 1} ${item.driver.code}</strong> — ${item.driver.name}</span>
+          <span><strong>#${idx + 1} ${escapeHtml(item.driver.code)}</strong> — ${escapeHtml(item.driver.name)}</span>
           <span class="score-pill score-good">${item.stats.avg.toFixed(2)}</span>
         </div>
       </div>
@@ -1379,7 +1500,7 @@ function renderGerencia() {
     ? alertList.map(item => `
       <div class="criteria-box" style="margin-bottom:8px;">
         <div class="criteria-top" style="margin-bottom:0;">
-          <span><strong>${item.driver.code}</strong> — ${item.driver.name} (${item.stats.count} evals)</span>
+          <span><strong>${escapeHtml(item.driver.code)}</strong> — ${escapeHtml(item.driver.name)} (${item.stats.count} evals)</span>
           <span class="score-pill score-low">${item.stats.avg.toFixed(2)}</span>
         </div>
       </div>
@@ -1405,15 +1526,15 @@ function openDriverModal(driverId) {
         <div class="criteria-box" style="margin-bottom:10px;">
           <div class="criteria-top">
             <div>
-              <strong>${evt.name}</strong>
-              <div class="mode-caption">${evt.date}</div>
+              <strong>${escapeHtml(evt.name)}</strong>
+              <div class="mode-caption">${escapeHtml(evt.date)}</div>
             </div>
             <span class="score-pill ${scoreClass(ev.avg)}">${ev.avg.toFixed(2)}</span>
           </div>
           <div class="mode-caption" style="margin-bottom:4px;">
             Puntualidad: <strong>${ev.scores.puntualidad}</strong> · Proactividad: <strong>${ev.scores.proactividad}</strong> · Manejo: <strong>${ev.scores.manejo}</strong> · Instrucciones: <strong>${ev.scores.instrucciones}</strong> · Desempeño: <strong>${ev.scores.desempeno}</strong>
           </div>
-          ${ev.notes ? `<div class="mode-caption">Nota: ${ev.notes}</div>` : ""}
+          ${ev.notes ? `<div class="mode-caption">Nota: ${escapeHtml(ev.notes)}</div>` : ""}
         </div>
       `;
     }).join("");
@@ -1440,8 +1561,8 @@ function exportCsv() {
       ev.id,
       evt.date,
       `"${(evt.name || "").replace(/"/g, '""')}"`,
-      `"${drv.code}"`,
-      `"${drv.name.replace(/"/g, '""')}"`,
+      `"${(drv.code || "").replace(/"/g, '""')}"`,
+      `"${(drv.name || "").replace(/"/g, '""')}"`,
       ev.scores.puntualidad,
       ev.scores.proactividad,
       ev.scores.manejo,
@@ -1524,6 +1645,35 @@ document.getElementById("btnCreateEvent").addEventListener("click", () => {
   document.getElementById("newEventBox").style.display = "none";
   renderGerencia();
   showToast("Evento creado");
+});
+
+document.getElementById("btnToggleAddDriver").addEventListener("click", () => {
+  const box = document.getElementById("addDriverBox");
+  const isHidden = box.style.display === "none";
+  box.style.display = isHidden ? "block" : "none";
+  if (isHidden) {
+    const codeInput = document.getElementById("newDriverCode");
+    if (!codeInput.value.trim()) {
+      codeInput.value = `Chofer ${String(state.drivers.length + 1).padStart(2, "0")}`;
+    }
+    document.getElementById("newDriverName").focus();
+  }
+});
+
+document.getElementById("btnCancelAddDriver").addEventListener("click", () => {
+  document.getElementById("addDriverBox").style.display = "none";
+  document.getElementById("addDriverForm").reset();
+});
+
+document.getElementById("addDriverForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const codeVal = document.getElementById("newDriverCode").value;
+  const nameVal = document.getElementById("newDriverName").value;
+  const zoneVal = document.getElementById("newDriverZone").value;
+  if (addDriver(codeVal, nameVal, zoneVal)) {
+    document.getElementById("addDriverForm").reset();
+    document.getElementById("addDriverBox").style.display = "none";
+  }
 });
 
 document.getElementById("driverSearch").addEventListener("input", renderDriverSelects);
