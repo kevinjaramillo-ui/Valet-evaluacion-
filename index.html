@@ -942,9 +942,9 @@ const QUICK_TAGS = [
 
 const FIRST_NAMES = [
   "Matías", "Sebastián", "Diego", "Cristóbal", "Felipe", "Tomás", "Joaquín", "Nicolás", "Benjamín", "Martín",
-  "Lucas", "Vicente", "Ignacio", "Andrés", "Javier", "Rodrigo", "Claudio", " Mauricio", "Gabriel", "Daniel",
+  "Lucas", "Vicente", "Ignacio", "Andrés", "Javier", "Rodrigo", "Claudio", "Mauricio", "Gabriel", "Daniel",
   "Alejandro", "Francisco", "Pablo", "César", "Esteban", "Patricio", "Gonzalo", "Carlos", "Jorge", "Ricardo",
-  "Héctor", "Manuel", "Fernando", "Eduardo", "Álvaro", "Bastián", " Maximiliano", "Agustín", "Franco", "Sergio",
+  "Héctor", "Manuel", "Fernando", "Eduardo", "Álvaro", "Bastián", "Maximiliano", "Agustín", "Franco", "Sergio",
   "Renato", "Cristian", "Víctor", "Luis", "Pedro", "Juan", "Rafael", "Emilio", "Alonso", "Iván"
 ];
 
@@ -1453,8 +1453,7 @@ function exportCsv() {
     lines.push(row.join(","));
   });
 
-  const blob = new Blob(["﻿" + lines.join("
-")], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
